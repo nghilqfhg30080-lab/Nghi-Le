@@ -90,6 +90,95 @@ function createLidarTopTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+// Procedural high-DPI canvas texture for owner banner flag ("Lê Quang Nghị Lớp 10A")
+function createOwnerFlagTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  // Rich crimson banner background with subtle silk sheen
+  const bgGrad = ctx.createLinearGradient(0, 0, 1024, 512);
+  bgGrad.addColorStop(0.0, '#b91c1c');
+  bgGrad.addColorStop(0.5, '#dc2626');
+  bgGrad.addColorStop(1.0, '#991b1b');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // Subtle woven fabric horizontal micro-stripes
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+  for (let y = 0; y < 512; y += 8) {
+    ctx.fillRect(0, y, 1024, 2);
+  }
+
+  // Hoist reinforcement sleeve band on left edge
+  ctx.fillStyle = '#7f1d1d';
+  ctx.fillRect(0, 0, 34, 512);
+
+  // Double gold border trim
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(18, 18, 988, 476);
+
+  ctx.strokeStyle = 'rgba(254, 243, 199, 0.65)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(36, 36, 952, 440);
+
+  // Decorative 5-point gold star emblem on the upper-left hoist corner
+  const drawStar = (cx: number, cy: number, outerR: number, innerR: number) => {
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const sx = cx + Math.cos(angle) * r;
+      const sy = cy + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#fde047';
+    ctx.fill();
+    ctx.restore();
+  };
+  drawStar(122, 128, 42, 17);
+
+  // Crisp student name & class typography
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Soft drop shadow for maximum legibility
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetX = 3;
+  ctx.shadowOffsetY = 4;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 74px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Lê Quang Nghị', 546, 210);
+
+  // Divider accent bar
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(356, 272, 380, 5);
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 64px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Lớp 10A', 546, 355);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export class JetBot3DModel {
   public root: THREE.Group;
 
@@ -118,6 +207,12 @@ export class JetBot3DModel {
   private oledTexture!: THREE.CanvasTexture;
   private oledMesh!: THREE.Mesh;
   private oledLastUpdate = 0;
+
+  // Owner Flag ("Lê Quang Nghị Lớp 10A")
+  private flagFrontGeo: THREE.PlaneGeometry | null = null;
+  private flagBackGeo: THREE.PlaneGeometry | null = null;
+  private flagBaseFrontZ: Float32Array | null = null;
+  private flagBaseBackZ: Float32Array | null = null;
 
   // Interactive component meshes map for raycasting/highlighting
   public componentMeshes: Map<string, THREE.Object3D[]> = new Map();
@@ -170,6 +265,7 @@ export class JetBot3DModel {
     this.buildOledDisplay();
     this.buildVision();
     this.buildLidar();
+    this.buildOwnerFlag();
     this.buildLidarLaserEffect();
 
     // Cache original materials for highlight reset
@@ -908,6 +1004,113 @@ export class JetBot3DModel {
     this.registerComponentMesh('rplidar_sensor', emitterSlot);
   }
 
+  // 6.5 Personal Flag Mounted Above Robot ("Lê Quang Nghị Lớp 10A")
+  private buildOwnerFlag() {
+    const lidarDeckY = 1.62;
+    const poleHeight = 1.18;
+    const flagW = 1.26;
+    const flagH = 0.64;
+
+    const flagGroup = new THREE.Group();
+    // Mount cleanly on rear-right corner of top deck, flying high above RPLIDAR & antennas
+    flagGroup.position.set(0.42, lidarDeckY + 0.02, 0.44);
+    flagGroup.rotation.y = -0.22; // Angled slightly toward default 3/4 view for crisp readability
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      metalness: 0.92,
+      roughness: 0.2,
+    });
+    const chromePoleMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.95,
+      roughness: 0.14,
+    });
+
+    // 1. Socket base collar bolted to top deck
+    const baseCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.052, 0.068, 0.08, 8),
+      brassMat
+    );
+    baseCollar.position.y = 0.04;
+    baseCollar.castShadow = true;
+    baseCollar.raycast = () => {};
+    flagGroup.add(baseCollar);
+
+    // 2. Slender stainless steel mast pole
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.024, poleHeight, 16),
+      chromePoleMat
+    );
+    pole.position.y = poleHeight / 2;
+    pole.castShadow = true;
+    pole.raycast = () => {};
+    flagGroup.add(pole);
+
+    // 3. Top brass finial ornament
+    const finial = new THREE.Mesh(
+      new THREE.SphereGeometry(0.044, 16, 16),
+      brassMat
+    );
+    finial.position.y = poleHeight + 0.025;
+    finial.castShadow = true;
+    finial.raycast = () => {};
+    flagGroup.add(finial);
+
+    // 4. Dual brass fastening rings holding flag sleeve
+    const flagTopY = poleHeight - 0.04;
+    const flagCenterY = flagTopY - flagH / 2;
+    [flagTopY - 0.05, flagTopY - flagH + 0.05].forEach((ringY) => {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.032, 0.008, 8, 16),
+        brassMat
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = ringY;
+      ring.raycast = () => {};
+      flagGroup.add(ring);
+    });
+
+    // 5. Waving Dual-Sided Cloth Banner (readable left-to-right from both front and back!)
+    const flagTexture = createOwnerFlagTexture();
+    const flagMat = new THREE.MeshStandardMaterial({
+      map: flagTexture,
+      roughness: 0.68,
+      metalness: 0.05,
+      side: THREE.FrontSide,
+    });
+
+    const segW = 22;
+    const segH = 10;
+
+    // Front face (+Z)
+    this.flagFrontGeo = new THREE.PlaneGeometry(flagW, flagH, segW, segH);
+    this.flagFrontGeo.translate(flagW / 2 + 0.02, 0, 0.003);
+    this.flagBaseFrontZ = new Float32Array(
+      this.flagFrontGeo.attributes.position.array as Float32Array
+    );
+    const frontMesh = new THREE.Mesh(this.flagFrontGeo, flagMat);
+    frontMesh.position.y = flagCenterY;
+    frontMesh.castShadow = true;
+    frontMesh.raycast = () => {};
+    flagGroup.add(frontMesh);
+
+    // Back face (-Z) rotated PI so text reads left-to-right without mirroring
+    this.flagBackGeo = new THREE.PlaneGeometry(flagW, flagH, segW, segH);
+    this.flagBackGeo.rotateY(Math.PI);
+    this.flagBackGeo.translate(flagW / 2 + 0.02, 0, -0.003);
+    this.flagBaseBackZ = new Float32Array(
+      this.flagBackGeo.attributes.position.array as Float32Array
+    );
+    const backMesh = new THREE.Mesh(this.flagBackGeo, flagMat);
+    backMesh.position.y = flagCenterY;
+    backMesh.castShadow = true;
+    backMesh.raycast = () => {};
+    flagGroup.add(backMesh);
+
+    this.layer4Lidar.add(flagGroup);
+  }
+
   // 7. Active LiDAR Planar Scan Beams Effect
   private buildLidarLaserEffect() {
     const rayCount = 48;
@@ -1129,6 +1332,43 @@ export class JetBot3DModel {
     if (this.oledLastUpdate > 0.25) {
       this.oledLastUpdate = 0;
       this.renderOledContent(batteryVoltage, altitude, isFlying);
+    }
+
+    // 9. Realistic Cloth Wind Flutter for Owner Flag ("Lê Quang Nghị Lớp 10A")
+    if (this.flagFrontGeo && this.flagBackGeo && this.flagBaseFrontZ && this.flagBaseBackZ) {
+      const moveBoost = isDriving || isFlying ? 1.55 : 1.0;
+      const t = flightTime * (3.6 * moveBoost);
+      const frontPos = this.flagFrontGeo.attributes.position;
+      const backPos = this.flagBackGeo.attributes.position;
+
+      for (let i = 0; i < frontPos.count; i++) {
+        const bx = this.flagBaseFrontZ[i * 3];
+        const by = this.flagBaseFrontZ[i * 3 + 1];
+        const bz = this.flagBaseFrontZ[i * 3 + 2];
+        // Pinned at pole (bx ≈ 0.02), wave grows smoothly toward tip
+        const distNorm = Math.max(0, (bx - 0.02) / 1.26);
+        const wave =
+          (Math.sin(bx * 4.5 - t) * 0.065 + Math.cos(by * 3.2 - t * 0.75) * 0.018) *
+          distNorm *
+          moveBoost;
+        frontPos.setZ(i, bz + wave);
+      }
+      frontPos.needsUpdate = true;
+      this.flagFrontGeo.computeVertexNormals();
+
+      for (let i = 0; i < backPos.count; i++) {
+        const bx = this.flagBaseBackZ[i * 3];
+        const by = this.flagBaseBackZ[i * 3 + 1];
+        const bz = this.flagBaseBackZ[i * 3 + 2];
+        const distNorm = Math.max(0, (bx - 0.02) / 1.26);
+        const wave =
+          (Math.sin(bx * 4.5 - t) * 0.065 + Math.cos(by * 3.2 - t * 0.75) * 0.018) *
+          distNorm *
+          moveBoost;
+        backPos.setZ(i, bz + wave);
+      }
+      backPos.needsUpdate = true;
+      this.flagBackGeo.computeVertexNormals();
     }
   }
 }

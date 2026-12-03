@@ -153,7 +153,7 @@ export class SceneManager {
       0.1,
       200
     );
-    this.camera.position.set(2.5, 1.8, 3.2);
+    this.camera.position.set(2.9, 2.25, 3.7);
 
     // 6. OrbitControls with smooth damping
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -162,7 +162,7 @@ export class SceneManager {
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02; // Ground barrier so camera stays above floor
     this.controls.minDistance = 0.8;
     this.controls.maxDistance = 25.0;
-    this.controls.target.set(0, 0.45, 0); // Focus directly on the JetBot center!
+    this.controls.target.set(0, 0.95, 0); // Focus on JetBot body + overhead flag!
     this.controls.addEventListener('start', () => {
       this.isTransitioningCamera = false;
     });
@@ -488,15 +488,15 @@ export class SceneManager {
 
     const baseLookAt = new THREE.Vector3(
       this.robotPosition.x,
-      this.robotPosition.y + 0.8,
+      this.robotPosition.y + 0.95,
       this.robotPosition.z
     );
 
     if (preset === 'default') {
       this.targetCameraPos.set(
-        this.robotPosition.x + 2.8,
-        this.robotPosition.y + 2.2,
-        this.robotPosition.z + 3.4
+        this.robotPosition.x + 2.9,
+        this.robotPosition.y + 2.25,
+        this.robotPosition.z + 3.7
       );
       this.targetLookAt.copy(baseLookAt);
     } else if (preset === 'front') {
@@ -842,7 +842,7 @@ export class SceneManager {
       );
       this.controls.target.y = THREE.MathUtils.damp(
         this.controls.target.y,
-        this.robotPosition.y + 0.8,
+        this.robotPosition.y + 0.95,
         4.0,
         dt
       );
